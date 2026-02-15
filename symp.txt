@@ -1,0 +1,107 @@
+Fever
+Cough
+Headache
+Nausea
+Vomiting
+Diarrhea
+Fatigue
+Chest Pain
+Shortness of Breath
+Abdominal Pain
+Sore Throat
+Runny Nose
+Body Aches
+Chills
+Dizziness
+Rash
+Itching
+Swelling
+Joint Pain
+Muscle Pain
+Back Pain
+Neck Pain
+Loss of Appetite
+Weight Loss
+Weight Gain
+Constipation
+Bloating
+Heartburn
+Blurred Vision
+Eye Pain
+Ear Pain
+Hearing Loss
+Ringing in Ears
+Tooth Pain
+Bleeding Gums
+Difficulty Swallowing
+Hoarseness
+Wheezing
+Sneezing
+Nasal Congestion
+Post-Nasal Drip
+Difficulty Breathing
+Rapid Heartbeat
+Irregular Heartbeat
+High Blood Pressure
+Low Blood Pressure
+Fainting
+Sweating
+Night Sweats
+Hot Flashes
+Cold Hands or Feet
+Numbness
+Tingling
+Tremors
+Seizures
+Confusion
+Memory Loss
+Difficulty Concentrating
+Anxiety
+Depression
+Irritability
+Mood Swings
+Insomnia
+Excessive Sleepiness
+Snoring
+Sleep Apnea
+Frequent Urination
+Painful Urination
+Blood in Urine
+Urinary Incontinence
+Decreased Urine Output
+Genital Discharge
+Genital Itching
+Painful Intercourse
+Menstrual Irregularities
+Heavy Menstrual Bleeding
+Missed Period
+Breast Lump
+Breast Pain
+Nipple Discharge
+Hair Loss
+Dry Skin
+Oily Skin
+Acne
+Bruising Easily
+Slow Wound Healing
+Swollen Lymph Nodes
+Pale Skin
+Yellowing of Skin
+Difficulty Walking
+Loss of Balance
+Weakness
+Paralysis
+Speech Difficulties
+Vision Loss
+Double Vision
+Sensitivity to Light
+Sensitivity to Sound
+Loss of Smell
+Loss of Taste
+Bad Breath
+Dry Mouth
+Excessive Thirst
+Excessive Hunger
+Frequent Infections
+Delayed Growth
+Puberty Changes
