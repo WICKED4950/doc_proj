@@ -58,7 +58,7 @@ class PatientsDB:
     # -----------------------------
 
     def add_patient(self, name: str, age: int, sex: str, phone: str = "") -> int:
-        if sex not in ("Male", "Female", "Others"):
+        if sex not in ("Male", "Female", "Other"):
             raise ValueError("sex must be: Male/Female/Other")
 
         cur = self.execute(
@@ -245,3 +245,76 @@ class InteractionsDB:
     def delete_interaction(self, interaction_id: int) -> None:
         self.execute("DELETE FROM interactions WHERE interaction_id = ?", (interaction_id,))
         self.con.commit()
+
+    def get_consultation_history(self, limit: int = 200) -> list[dict[str, Any]]:
+        cur = self.execute(
+            """
+            SELECT
+                i.interaction_id,
+                i.patient_id,
+                p.name,
+                p.age,
+                p.sex,
+                p.phone,
+                i.clinical_presentation,
+                i.diseases,
+                i.interaction_time
+            FROM interactions i
+            JOIN patients p ON p.reg_no = i.patient_id
+            ORDER BY i.interaction_time DESC
+            LIMIT ?
+            """,
+            (limit,),
+        )
+        rows = []
+        for r in cur.fetchall():
+            row = dict(r)
+            row["clinical_presentation"] = _unpack_list(row["clinical_presentation"])
+            row["diseases"] = _unpack_list(row["diseases"])
+            rows.append(row)
+        return rows
+
+    def search_consultations(self, search_type: str, search_term: str, limit: int = 200) -> list[dict[str, Any]]:
+        q = f"%{search_term.strip()}%"
+        filters = {
+            "Patient Name": "p.name LIKE ?",
+            "Patient ID": "CAST(i.patient_id AS TEXT) LIKE ?",
+            "Symptom": "i.clinical_presentation LIKE ?",
+            "Diagnosis": "i.diseases LIKE ?",
+            "Date": "i.interaction_time LIKE ?",
+        }
+        where_clause = filters.get(search_type, "p.name LIKE ?")
+        cur = self.execute(
+            f"""
+            SELECT
+                i.interaction_id,
+                i.patient_id,
+                p.name,
+                p.age,
+                p.sex,
+                p.phone,
+                i.causes,
+                i.clinical_examination,
+                i.clinical_presentation,
+                i.lab_investigation,
+                i.diseases,
+                i.interaction_time
+            FROM interactions i
+            JOIN patients p ON p.reg_no = i.patient_id
+            WHERE {where_clause}
+            ORDER BY i.interaction_time DESC
+            LIMIT ?
+            """,
+            (q, limit),
+        )
+
+        out = []
+        for r in cur.fetchall():
+            d = dict(r)
+            d["causes"] = _unpack_list(d["causes"])
+            d["clinical_examination"] = _unpack_list(d["clinical_examination"])
+            d["clinical_presentation"] = _unpack_list(d["clinical_presentation"])
+            d["lab_investigation"] = _unpack_list(d["lab_investigation"])
+            d["diseases"] = _unpack_list(d["diseases"])
+            out.append(d)
+        return out
