@@ -1,19 +1,48 @@
 import tkinter as tk
 from tkinter import ttk, messagebox, scrolledtext
 from datetime import datetime
-import json
+
+from db import PatientsDB, InteractionsDB
 
 class MedicalDiagnosisApp:
     def __init__(self, root):
         self.root = root
         self.root.title("Medical Diagnosis Assistant")
-        self.root.geometry("1000x700")
-        self.root.configure(bg="#f0f0f0")
-        
+        self.root.geometry("1160x760")
+        self.root.configure(bg="#f4f6f8")
+
+        # Database setup
+        self.patients_db = PatientsDB()
+        self.interactions_db = InteractionsDB()
+        self.patients_db.connect()
+        self.interactions_db.connect()
+
+        # App state
+        self.selected_symptoms = []
+
+        # Theme
+        self.setup_styles()
+
         # Create main container
         self.create_header()
         self.create_notebook()
+        self.load_patient_history(show_message=False)
+        self.root.protocol("WM_DELETE_WINDOW", self.on_close)
         
+    def setup_styles(self):
+        """Configure a clean and consistent ttk theme."""
+        style = ttk.Style()
+        style.theme_use("clam")
+        style.configure("App.TNotebook", background="#f4f6f8", borderwidth=0)
+        style.configure("App.TNotebook.Tab", padding=[18, 10], font=("Arial", 10, "bold"))
+        style.map("App.TNotebook.Tab", background=[("selected", "#ffffff")])
+
+    def on_close(self):
+        """Close open database connections before exiting."""
+        self.interactions_db.close()
+        self.patients_db.close()
+        self.root.destroy()
+
     def create_header(self):
         """Create the header section"""
         header_frame = tk.Frame(self.root, bg="#2c3e50", height=80)
@@ -31,10 +60,7 @@ class MedicalDiagnosisApp:
     
     def create_notebook(self):
         """Create tabbed interface"""
-        style = ttk.Style()
-        style.configure("TNotebook.Tab", padding=[20, 10], font=("Arial", 11))
-        
-        self.notebook = ttk.Notebook(self.root)
+        self.notebook = ttk.Notebook(self.root, style="App.TNotebook")
         self.notebook.pack(fill="both", expand=True, padx=10, pady=10)
         
         # Create tabs
@@ -48,12 +74,12 @@ class MedicalDiagnosisApp:
     
     def create_new_consultation_tab(self):
         """Create the new consultation tab"""
-        tab = tk.Frame(self.notebook, bg="#f0f0f0")
+        tab = tk.Frame(self.notebook, bg="#f4f6f8")
         
         # Create scrollable frame
-        canvas = tk.Canvas(tab, bg="#f0f0f0")
+        canvas = tk.Canvas(tab, bg="#f4f6f8")
         scrollbar = ttk.Scrollbar(tab, orient="vertical", command=canvas.yview)
-        scrollable_frame = tk.Frame(canvas, bg="#f0f0f0")
+        scrollable_frame = tk.Frame(canvas, bg="#f4f6f8")
         
         scrollable_frame.bind(
             "<Configure>",
@@ -68,29 +94,29 @@ class MedicalDiagnosisApp:
             scrollable_frame, 
             text="Patient Information",
             font=("Arial", 12, "bold"),
-            bg="#f0f0f0",
+            bg="#f4f6f8",
             padx=20,
             pady=20
         )
         patient_frame.pack(fill="x", padx=20, pady=10)
         
         # Patient Name
-        tk.Label(patient_frame, text="Patient Name:", font=("Arial", 10), bg="#f0f0f0").grid(row=0, column=0, sticky="w", pady=5)
+        tk.Label(patient_frame, text="Patient Name:", font=("Arial", 10), bg="#f4f6f8").grid(row=0, column=0, sticky="w", pady=5)
         self.patient_name_entry = tk.Entry(patient_frame, font=("Arial", 10), width=40)
         self.patient_name_entry.grid(row=0, column=1, pady=5, padx=10)
         
         # Patient ID
-        tk.Label(patient_frame, text="Patient ID:", font=("Arial", 10), bg="#f0f0f0").grid(row=1, column=0, sticky="w", pady=5)
+        tk.Label(patient_frame, text="Patient ID:", font=("Arial", 10), bg="#f4f6f8").grid(row=1, column=0, sticky="w", pady=5)
         self.patient_id_entry = tk.Entry(patient_frame, font=("Arial", 10), width=40)
         self.patient_id_entry.grid(row=1, column=1, pady=5, padx=10)
         
         # Age
-        tk.Label(patient_frame, text="Age:", font=("Arial", 10), bg="#f0f0f0").grid(row=2, column=0, sticky="w", pady=5)
+        tk.Label(patient_frame, text="Age:", font=("Arial", 10), bg="#f4f6f8").grid(row=2, column=0, sticky="w", pady=5)
         self.age_entry = tk.Entry(patient_frame, font=("Arial", 10), width=40)
         self.age_entry.grid(row=2, column=1, pady=5, padx=10)
         
         # Gender
-        tk.Label(patient_frame, text="Gender:", font=("Arial", 10), bg="#f0f0f0").grid(row=3, column=0, sticky="w", pady=5)
+        tk.Label(patient_frame, text="Gender:", font=("Arial", 10), bg="#f4f6f8").grid(row=3, column=0, sticky="w", pady=5)
         self.gender_var = tk.StringVar(value="Select")
         gender_dropdown = ttk.Combobox(
             patient_frame, 
@@ -107,7 +133,7 @@ class MedicalDiagnosisApp:
             scrollable_frame,
             text="Symptoms",
             font=("Arial", 12, "bold"),
-            bg="#f0f0f0",
+            bg="#f4f6f8",
             padx=20,
             pady=20
         )
@@ -118,21 +144,21 @@ class MedicalDiagnosisApp:
         self.selected_symptoms = []
         
         # Search bar for symptoms
-        search_label_frame = tk.Frame(symptoms_frame, bg="#f0f0f0")
+        search_label_frame = tk.Frame(symptoms_frame, bg="#f4f6f8")
         search_label_frame.pack(fill="x", pady=5)
         
         tk.Label(
             search_label_frame, 
             text="Search & Select Symptoms:",
             font=("Arial", 10),
-            bg="#f0f0f0"
+            bg="#f4f6f8"
         ).pack(side="left")
         
         tk.Label(
             search_label_frame, 
             text="(Type to search, press Enter to add)",
             font=("Arial", 8, "italic"),
-            bg="#f0f0f0",
+            bg="#f4f6f8",
             fg="#7f8c8d"
         ).pack(side="left", padx=10)
         
@@ -162,14 +188,14 @@ class MedicalDiagnosisApp:
         self.suggestion_listbox.bind('<Double-Button-1>', self.add_symptom_from_listbox)
         
         # Selected symptoms display (as chips/tags)
-        selected_label_frame = tk.Frame(symptoms_frame, bg="#f0f0f0")
+        selected_label_frame = tk.Frame(symptoms_frame, bg="#f4f6f8")
         selected_label_frame.pack(fill="x", pady=(10, 5))
         
         tk.Label(
             selected_label_frame,
             text="Selected Symptoms:",
             font=("Arial", 10, "bold"),
-            bg="#f0f0f0"
+            bg="#f4f6f8"
         ).pack(side="left")
         
         clear_all_btn = tk.Button(
@@ -206,7 +232,7 @@ class MedicalDiagnosisApp:
         symptoms_scrollbar.pack(side="right", fill="y")
         
         # Buttons
-        button_frame = tk.Frame(symptoms_frame, bg="#f0f0f0")
+        button_frame = tk.Frame(symptoms_frame, bg="#f4f6f8")
         button_frame.pack(fill="x", pady=10)
         
         analyze_btn = tk.Button(
@@ -253,7 +279,7 @@ class MedicalDiagnosisApp:
             scrollable_frame,
             text="AI Diagnosis Results",
             font=("Arial", 12, "bold"),
-            bg="#f0f0f0",
+            bg="#f4f6f8",
             padx=20,
             pady=20
         )
@@ -276,10 +302,10 @@ class MedicalDiagnosisApp:
     
     def create_patient_history_tab(self):
         """Create the patient history tab"""
-        tab = tk.Frame(self.notebook, bg="#f0f0f0")
+        tab = tk.Frame(self.notebook, bg="#f4f6f8")
         
         # Controls frame
-        controls_frame = tk.Frame(tab, bg="#f0f0f0")
+        controls_frame = tk.Frame(tab, bg="#f4f6f8")
         controls_frame.pack(fill="x", padx=20, pady=10)
         
         refresh_btn = tk.Button(
@@ -322,7 +348,7 @@ class MedicalDiagnosisApp:
         export_btn.pack(side="left", padx=5)
         
         # History display
-        history_frame = tk.Frame(tab, bg="#f0f0f0")
+        history_frame = tk.Frame(tab, bg="#f4f6f8")
         history_frame.pack(fill="both", expand=True, padx=20, pady=10)
         
         # Create Treeview
@@ -350,20 +376,20 @@ class MedicalDiagnosisApp:
     
     def create_search_tab(self):
         """Create the search tab"""
-        tab = tk.Frame(self.notebook, bg="#f0f0f0")
+        tab = tk.Frame(self.notebook, bg="#f4f6f8")
         
         # Search controls
         search_frame = tk.LabelFrame(
             tab,
             text="Search Criteria",
             font=("Arial", 12, "bold"),
-            bg="#f0f0f0",
+            bg="#f4f6f8",
             padx=20,
             pady=20
         )
         search_frame.pack(fill="x", padx=20, pady=10)
         
-        tk.Label(search_frame, text="Search by:", font=("Arial", 10), bg="#f0f0f0").grid(row=0, column=0, sticky="w", pady=5)
+        tk.Label(search_frame, text="Search by:", font=("Arial", 10), bg="#f4f6f8").grid(row=0, column=0, sticky="w", pady=5)
         
         self.search_type_var = tk.StringVar(value="Patient Name")
         search_type_dropdown = ttk.Combobox(
@@ -376,7 +402,7 @@ class MedicalDiagnosisApp:
         )
         search_type_dropdown.grid(row=0, column=1, pady=5, padx=10)
         
-        tk.Label(search_frame, text="Search term:", font=("Arial", 10), bg="#f0f0f0").grid(row=1, column=0, sticky="w", pady=5)
+        tk.Label(search_frame, text="Search term:", font=("Arial", 10), bg="#f4f6f8").grid(row=1, column=0, sticky="w", pady=5)
         self.search_entry = tk.Entry(search_frame, font=("Arial", 10), width=40)
         self.search_entry.grid(row=1, column=1, pady=5, padx=10)
         
@@ -398,7 +424,7 @@ class MedicalDiagnosisApp:
             tab,
             text="Search Results",
             font=("Arial", 12, "bold"),
-            bg="#f0f0f0",
+            bg="#f4f6f8",
             padx=20,
             pady=20
         )
@@ -548,81 +574,105 @@ class MedicalDiagnosisApp:
         return '\n'.join(self.selected_symptoms)
     
     def analyze_symptoms(self):
-        """Analyze symptoms using AI - PLACEHOLDER"""
-        symptoms = self.get_selected_symptoms_text()
-        
+        """Generate deterministic placeholder diagnosis from selected symptoms."""
+        symptoms = self.selected_symptoms
+
         if not symptoms:
             messagebox.showwarning("Warning", "Please select symptoms first!")
             return
-        
-        # Enable text widget for writing
+
+        symptom_set = {sym.lower() for sym in symptoms}
+        suggested_diseases = []
+        if "fever" in symptom_set and "cough" in symptom_set:
+            suggested_diseases.append(("Upper Respiratory Infection", 0.78))
+        if "headache" in symptom_set and "nausea" in symptom_set:
+            suggested_diseases.append(("Migraine", 0.74))
+        if "chest pain" in symptom_set:
+            suggested_diseases.append(("Cardiovascular Concern", 0.69))
+        if not suggested_diseases:
+            suggested_diseases.append(("General Viral Syndrome", 0.55))
+
+        diagnosis_lines = [f"• {name} (confidence: {int(score * 100)}%)" for name, score in suggested_diseases]
+        recommendations = [
+            "• Perform focused physical examination.",
+            "• Confirm with lab tests when clinically indicated.",
+            "• Review red-flag symptoms and monitor progression.",
+        ]
+
+        analysis_text = (
+            "CLINICAL DECISION SUPPORT (PLACEHOLDER MODEL)\n"
+            "This is a deterministic local rule engine, ready to be replaced by your AI backend.\n\n"
+            f"Symptoms captured: {', '.join(symptoms)}\n\n"
+            "Suggested diagnoses:\n"
+            + "\n".join(diagnosis_lines)
+            + "\n\nRecommended actions:\n"
+            + "\n".join(recommendations)
+        )
+
         self.results_text.config(state="normal")
         self.results_text.delete("1.0", tk.END)
-        
-        # PLACEHOLDER - Replace this with your AI model
-        placeholder_diagnosis = f"""
-🤖 AI ANALYSIS (PLACEHOLDER - Connect your AI model here)
-
-Symptoms Entered:
-{symptoms}
-
---- YOUR AI MODEL WILL GO HERE ---
-
-Suggested Diagnoses:
-• [AI will suggest possible conditions]
-• [Based on symptom analysis]
-• [With confidence scores]
-
-Recommended Actions:
-• [AI-generated recommendations]
-• [Further tests needed]
-• [Treatment suggestions]
-
-⚠️ Note: This is a placeholder. Integrate your AI model in the analyze_symptoms() method.
-"""
-        
-        self.results_text.insert("1.0", placeholder_diagnosis)
+        self.results_text.insert("1.0", analysis_text)
         self.results_text.config(state="disabled")
-        
-        messagebox.showinfo("AI Analysis", "AI analysis complete!\n\n(This is placeholder text - connect your AI model)")
-    
+
     def save_consultation(self):
-        """Save consultation to database - PLACEHOLDER"""
+        """Save patient + consultation into sqlite backend."""
         patient_name = self.patient_name_entry.get().strip()
-        patient_id = self.patient_id_entry.get().strip()
-        age = self.age_entry.get().strip()
-        gender = self.gender_var.get()
-        symptoms = self.get_selected_symptoms_text()
-        diagnosis = self.results_text.get("1.0", tk.END).strip()
-        
-        if not patient_name or not symptoms:
-            messagebox.showwarning("Warning", "Please fill in at least Patient Name and Symptoms!")
+        age_raw = self.age_entry.get().strip()
+        gender = self.gender_var.get().strip()
+        phone = self.patient_id_entry.get().strip()
+        symptoms = list(self.selected_symptoms)
+        diagnosis_text = self.results_text.get("1.0", tk.END).strip()
+
+        if not patient_name:
+            messagebox.showwarning("Validation", "Patient name is required.")
             return
-        
-        # PLACEHOLDER - Replace with your database save logic
-        consultation_data = {
-            "patient_name": patient_name,
-            "patient_id": patient_id,
-            "age": age,
-            "gender": gender,
-            "symptoms": symptoms,
-            "diagnosis": diagnosis,
-            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        }
-        
-        # YOUR DATABASE SAVE CODE HERE
-        # Example: db.save_consultation(consultation_data)
-        
+        if not age_raw.isdigit():
+            messagebox.showwarning("Validation", "Age must be a valid number.")
+            return
+        age = int(age_raw)
+        if age < 0 or age > 130:
+            messagebox.showwarning("Validation", "Age must be between 0 and 130.")
+            return
+        if gender not in {"Male", "Female", "Other"}:
+            messagebox.showwarning("Validation", "Please select a valid gender.")
+            return
+        if not symptoms:
+            messagebox.showwarning("Validation", "Please add at least one symptom.")
+            return
+
+        if not diagnosis_text:
+            self.analyze_symptoms()
+            diagnosis_text = self.results_text.get("1.0", tk.END).strip()
+
+        primary_diagnosis = diagnosis_text.splitlines()[4].replace("• ", "") if len(diagnosis_text.splitlines()) > 4 else "Pending assessment"
+
+        try:
+            patient_reg = self.patients_db.add_patient(
+                name=patient_name,
+                age=age,
+                sex=gender,
+                phone=phone,
+            )
+            self.interactions_db.add_interaction(
+                patient_id=patient_reg,
+                causes=["Pending clinical interview"],
+                clinical_examination=["Pending physical examination"],
+                clinical_presentation=symptoms,
+                lab_investigation=["To be ordered"],
+                diseases=[primary_diagnosis],
+            )
+        except Exception as exc:
+            messagebox.showerror("Database Error", f"Could not save consultation: {exc}")
+            return
+
+        self.load_patient_history(show_message=False)
         messagebox.showinfo(
-            "Save Consultation",
-            f"✅ Consultation saved successfully!\n\n"
-            f"Patient: {patient_name}\n"
-            f"Timestamp: {consultation_data['timestamp']}\n\n"
-            f"🔧 Connect your database save function in save_consultation() method"
+            "Saved",
+            f"Consultation saved successfully.\nPatient Reg No: {patient_reg}",
         )
-    
+
     def clear_form(self):
-        """Clear all form fields"""
+        """Clear all form fields."""
         self.patient_name_entry.delete(0, tk.END)
         self.patient_id_entry.delete(0, tk.END)
         self.age_entry.delete(0, tk.END)
@@ -632,115 +682,121 @@ Recommended Actions:
         self.results_text.config(state="normal")
         self.results_text.delete("1.0", tk.END)
         self.results_text.config(state="disabled")
-    
-    def load_patient_history(self):
-        """Load patient history from database - PLACEHOLDER"""
-        # Clear existing items
+
+    def load_patient_history(self, show_message: bool = True):
+        """Load latest consultation history from database."""
         for item in self.history_tree.get_children():
             self.history_tree.delete(item)
-        
-        # PLACEHOLDER - Replace with your database query
-        # Example: records = db.get_all_records()
-        
-        # Sample data for demonstration
-        sample_records = [
-            ("001", "John Doe", "45", "2025-02-15", "Fever, Cough", "Common Cold"),
-            ("002", "Jane Smith", "32", "2025-02-14", "Headache, Nausea", "Migraine"),
-            ("003", "Bob Johnson", "60", "2025-02-13", "Chest Pain", "Under Investigation"),
-        ]
-        
-        for record in sample_records:
-            self.history_tree.insert("", tk.END, values=record)
-        
-        messagebox.showinfo(
-            "Load History",
-            "📋 Patient history loaded!\n\n"
-            "🔧 Connect your database query in load_patient_history() method"
-        )
-    
+
+        try:
+            rows = self.interactions_db.get_consultation_history(limit=300)
+        except Exception as exc:
+            messagebox.showerror("Database Error", f"Could not load history: {exc}")
+            return
+
+        for row in rows:
+            self.history_tree.insert(
+                "",
+                tk.END,
+                values=(
+                    row["interaction_id"],
+                    row["name"],
+                    row["age"],
+                    row["interaction_time"].split(" ")[0],
+                    ", ".join(row["clinical_presentation"][:3]),
+                    ", ".join(row["diseases"][:2]) if row["diseases"] else "Pending",
+                ),
+            )
+
+        if show_message:
+            messagebox.showinfo("Patient History", f"Loaded {len(rows)} consultation record(s).")
+
     def delete_record(self):
-        """Delete selected record - PLACEHOLDER"""
+        """Delete selected consultation record from database."""
         selected_item = self.history_tree.selection()
-        
         if not selected_item:
             messagebox.showwarning("Warning", "Please select a record to delete!")
             return
-        
-        # Get selected record data
-        record_data = self.history_tree.item(selected_item[0])['values']
-        
+
+        record_data = self.history_tree.item(selected_item[0])["values"]
+        interaction_id = int(record_data[0])
+        patient_name = record_data[1]
+
         confirm = messagebox.askyesno(
             "Confirm Delete",
-            f"Are you sure you want to delete this record?\n\n"
-            f"Patient: {record_data[1]}\n"
-            f"ID: {record_data[0]}"
+            f"Delete consultation #{interaction_id} for {patient_name}?",
         )
-        
-        if confirm:
-            # PLACEHOLDER - Replace with your database delete logic
-            # Example: db.delete_record(record_data[0])
-            
-            self.history_tree.delete(selected_item)
-            messagebox.showinfo(
-                "Delete Record",
-                "✅ Record deleted successfully!\n\n"
-                "🔧 Connect your database delete function in delete_record() method"
-            )
-    
+        if not confirm:
+            return
+
+        try:
+            self.interactions_db.delete_interaction(interaction_id)
+        except Exception as exc:
+            messagebox.showerror("Database Error", f"Could not delete record: {exc}")
+            return
+
+        self.history_tree.delete(selected_item)
+        messagebox.showinfo("Delete Record", "Record deleted successfully.")
+
     def search_records(self):
-        """Search records in database - PLACEHOLDER"""
+        """Search consultation records in sqlite backend."""
         search_type = self.search_type_var.get()
         search_term = self.search_entry.get().strip()
-        
+
         if not search_term:
             messagebox.showwarning("Warning", "Please enter a search term!")
             return
-        
-        # PLACEHOLDER - Replace with your database search logic
-        # Example: results = db.search(search_type, search_term)
-        
+
+        try:
+            results = self.interactions_db.search_consultations(search_type, search_term, limit=200)
+        except Exception as exc:
+            messagebox.showerror("Database Error", f"Could not search records: {exc}")
+            return
+
         self.search_results_text.config(state="normal")
         self.search_results_text.delete("1.0", tk.END)
-        
-        placeholder_results = f"""
-🔍 SEARCH RESULTS (PLACEHOLDER)
 
-Search Type: {search_type}
-Search Term: {search_term}
+        if not results:
+            self.search_results_text.insert("1.0", "No records found.")
+            self.search_results_text.config(state="disabled")
+            return
 
---- YOUR DATABASE SEARCH WILL GO HERE ---
+        lines = [f"Found {len(results)} record(s) for '{search_term}' in {search_type}.", ""]
+        for idx, row in enumerate(results, start=1):
+            lines.extend([
+                f"{idx}. Consultation #{row['interaction_id']} | Patient #{row['patient_id']} - {row['name']}",
+                f"   Date: {row['interaction_time']}",
+                f"   Symptoms: {', '.join(row['clinical_presentation']) or 'N/A'}",
+                f"   Diagnoses: {', '.join(row['diseases']) or 'Pending'}",
+                "",
+            ])
 
-Sample Results:
-• Patient: John Doe (ID: 001)
-  Date: 2025-02-15
-  Symptoms: Fever, Cough
-  Diagnosis: Common Cold
-
-🔧 Connect your database search function in search_records() method
-"""
-        
-        self.search_results_text.insert("1.0", placeholder_results)
+        self.search_results_text.insert("1.0", "\n".join(lines))
         self.search_results_text.config(state="disabled")
-    
+
     def generate_report(self):
-        """Generate report for selected record - PLACEHOLDER"""
+        """Generate simple text report for selected record (placeholder export)."""
         selected_item = self.history_tree.selection()
-        
+
         if not selected_item:
             messagebox.showwarning("Warning", "Please select a record to generate report!")
             return
-        
-        record_data = self.history_tree.item(selected_item[0])['values']
-        
-        # PLACEHOLDER - Replace with your report generation logic
-        messagebox.showinfo(
-            "Generate Report",
-            f"📄 Report generated for:\n\n"
-            f"Patient: {record_data[1]}\n"
-            f"Date: {record_data[3]}\n\n"
-            f"🔧 Add your report generation logic in generate_report() method\n"
-            f"(PDF export, print formatting, etc.)"
+
+        values = self.history_tree.item(selected_item[0])["values"]
+        report = (
+            "Consultation Report\n"
+            "-------------------\n"
+            f"Consultation ID: {values[0]}\n"
+            f"Patient Name: {values[1]}\n"
+            f"Age: {values[2]}\n"
+            f"Date: {values[3]}\n"
+            f"Symptoms: {values[4]}\n"
+            f"Diagnosis: {values[5]}\n"
+            "\nNote: PDF export can be added later."
         )
+
+        messagebox.showinfo("Generated Report", report)
+
 
 
 def main():
